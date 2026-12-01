@@ -18,12 +18,15 @@ public:
     explicit AnalyticsWidget(QWidget* parent = nullptr);
 
     void updateData(const QVector<Subscription>& subscriptions);
+    void applyTheme(bool isDark);
 
 private slots:
     void rebuildChart();
 
 private:
     void setupUi();
+
+    bool m_isDark = false;
 
     QVector<Subscription> m_subscriptions;
 

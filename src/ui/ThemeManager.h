@@ -1,0 +1,22 @@
+#pragma once
+
+#include <QString>
+
+enum class Theme {
+    Light,
+    Dark
+};
+
+class ThemeManager {
+public:
+    static Theme loadTheme();
+    static void saveTheme(Theme theme);
+    static void applyTheme(Theme theme);
+    static Theme currentTheme();
+
+private:
+    static QString lightStyleSheet();
+    static QString darkStyleSheet();
+
+    static Theme s_currentTheme;
+};

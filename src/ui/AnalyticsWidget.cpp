@@ -40,7 +40,7 @@ void AnalyticsWidget::setupUi() {
     topBar->addSpacing(16);
 
     m_totalInfoLabel = new QLabel("Нет активных подписок", this);
-    m_totalInfoLabel->setStyleSheet("font-weight: bold; color: #333333;");
+    m_totalInfoLabel->setObjectName("analyticsTotal");
     topBar->addWidget(m_totalInfoLabel);
     topBar->addStretch();
 
@@ -117,6 +117,22 @@ void AnalyticsWidget::updateData(const QVector<Subscription>& subscriptions) {
     rebuildChart();
 }
 
+void AnalyticsWidget::applyTheme(bool isDark) {
+    m_isDark = isDark;
+
+    if (isDark) {
+        m_chart->setBackgroundBrush(QColor("#1e293b"));
+        m_chart->setTitleBrush(QColor("#f8fafc"));
+        m_chart->legend()->setLabelColor(QColor("#cbd5e1"));
+    } else {
+        m_chart->setBackgroundBrush(QColor("#ffffff"));
+        m_chart->setTitleBrush(QColor("#0f172a"));
+        m_chart->legend()->setLabelColor(QColor("#334155"));
+    }
+
+    rebuildChart();
+}
+
 void AnalyticsWidget::rebuildChart() {
     const QString currency = m_currencyCombo->currentText();
 
@@ -173,6 +189,8 @@ void AnalyticsWidget::rebuildChart() {
         slice->setColor(palette[i % palette.size()]);
         slice->setLabel(QString("%1 (%2%)").arg(category).arg(share, 0, 'f', 1));
         slice->setLabelVisible(share >= 6.0); // Подписываем крупные сектора, чтобы текст не налезал
+        slice->setLabelColor(m_isDark ? QColor("#e2e8f0") : QColor("#1e293b"));
+        slice->setBorderColor(m_isDark ? QColor("#1e293b") : QColor("#ffffff"));
 
         // Заполняем строку в таблице справа
         int row = m_breakdownTable->rowCount();

@@ -1,6 +1,7 @@
 #include "MainWindow.h"
 #include "SubscriptionDialog.h"
 #include "AnalyticsWidget.h"
+#include "ThemeManager.h"
 
 #include <QFile>
 #include <QFileDialog>
@@ -25,26 +26,26 @@
 #include <QTableWidget>
 #include <QVBoxLayout>
 #include <QWidget>
+#include <QAction>
+#include <QKeySequence>
 
 namespace {
 
 // Вспомогательная функция: собирает красивую карточку для верхней панели
 QFrame* buildCard(const QString& title, QLabel*& valueLabel, QWidget* parent) {
     auto* card = new QFrame(parent);
+    card->setObjectName("summaryCard");
     card->setFrameShape(QFrame::StyledPanel);
-    card->setStyleSheet(
-        "QFrame { background-color: #f8f9fa; border: 1px solid #dcdcdc; border-radius: 8px; padding: 8px; }"
-    );
 
     auto* layout = new QVBoxLayout(card);
-    layout->setContentsMargins(10, 6, 10, 6);
+    layout->setContentsMargins(12, 8, 12, 8);
     layout->setSpacing(4);
 
     auto* titleLbl = new QLabel(title, card);
-    titleLbl->setStyleSheet("color: #666666; font-size: 12px; border: none;");
+    titleLbl->setObjectName("cardTitle");
 
     valueLabel = new QLabel("—", card);
-    valueLabel->setStyleSheet("color: #1f2937; font-size: 18px; font-weight: bold; border: none;");
+    valueLabel->setObjectName("cardValue");
 
     layout->addWidget(titleLbl);
     layout->addWidget(valueLabel);
@@ -93,6 +94,12 @@ MainWindow::MainWindow(QWidget* parent)
     }
 
     setupUi();
+
+    const Theme savedTheme = ThemeManager::loadTheme();
+    ThemeManager::applyTheme(savedTheme);
+    m_darkThemeAction->setChecked(savedTheme == Theme::Dark);
+    m_analyticsWidget->applyTheme(savedTheme == Theme::Dark);
+
     reloadAllData();
     statusBar()->showMessage("Готово к работе. База данных: " + dbPath);
 }
@@ -187,10 +194,9 @@ QWidget* MainWindow::createSubscriptionsTab() {
     m_paidBtn = new QPushButton("Оплачено", tab);
     m_deleteBtn = new QPushButton("Удалить", tab);
 
-    m_addBtn->setStyleSheet("padding: 6px 14px; font-weight: bold;");
-    m_paidBtn->setStyleSheet("padding: 6px 14px;");
-    m_editBtn->setStyleSheet("padding: 6px 14px;");
-    m_deleteBtn->setStyleSheet("padding: 6px 14px;");
+    m_addBtn->setObjectName("primaryButton");
+    m_paidBtn->setObjectName("successButton");
+    m_deleteBtn->setObjectName("dangerButton");
 
     btnLayout->addWidget(m_addBtn);
     btnLayout->addWidget(m_editBtn);
@@ -341,16 +347,18 @@ void MainWindow::populateSubscriptionsTable() {
             nameItem, catItem, amountItem, cycleItem, monthlyItem, dateItem, statusItem
         };
 
+        const bool isDark = (ThemeManager::currentTheme() == Theme::Dark);
+
         // Цветовая индикация строки
         for (int col = 0; col < items.size(); ++col) {
             if (!sub.active) {
-                items[col]->setForeground(QColor("#888888"));
+                items[col]->setForeground(isDark ? QColor("#64748b") : QColor("#94a3b8"));
             } else if (daysLeft < 0) {
-                items[col]->setBackground(QColor("#ffe4e6"));
-                items[col]->setForeground(QColor("#9f1239"));
+                items[col]->setBackground(isDark ? QColor("#4c1d24") : QColor("#ffe4e6"));
+                items[col]->setForeground(isDark ? QColor("#fecdd3") : QColor("#9f1239"));
             } else if (daysLeft <= 3) {
-                items[col]->setBackground(QColor("#fef3c7"));
-                items[col]->setForeground(QColor("#92400e"));
+                items[col]->setBackground(isDark ? QColor("#452c0e") : QColor("#fef3c7"));
+                items[col]->setForeground(isDark ? QColor("#fde68a") : QColor("#92400e"));
             }
             m_subsTable->setItem(row, col, items[col]);
         }
@@ -514,6 +522,13 @@ void MainWindow::onMarkAsPaid() {
 
 void MainWindow::setupMenuBar() {
     auto* fileMenu = menuBar()->addMenu("Файл");
+    auto* viewMenu = menuBar()->addMenu("Вид");
+    m_darkThemeAction = viewMenu->addAction("Тёмная тема");
+    m_darkThemeAction->setCheckable(true);
+    m_darkThemeAction->setShortcut(QKeySequence("Ctrl+T"));
+
+    connect(m_darkThemeAction, &QAction::triggered,
+            this, &MainWindow::onToggleTheme);
 
     auto* exportSubsAction = fileMenu->addAction("Экспорт подписок в CSV...");
     auto* exportHistoryAction = fileMenu->addAction("Экспорт истории платежей в CSV...");
@@ -604,4 +619,10 @@ void MainWindow::onExportHistoryCsv() {
     }
 
     statusBar()->showMessage("История платежей экспортирована в " + filePath, 5000);
+}
+
+void MainWindow::onToggleTheme(bool dark) {
+    ThemeManager::applyTheme(dark ? Theme::Dark : Theme::Light);
+    m_analyticsWidget->applyTheme(dark);
+    populateSubscriptionsTable();
 }

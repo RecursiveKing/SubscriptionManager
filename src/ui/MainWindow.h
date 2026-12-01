@@ -7,6 +7,7 @@
 
 class AnalyticsWidget;
 class QCheckBox;
+class QAction;
 class QComboBox;
 class QLabel;
 class QLineEdit;
@@ -30,7 +31,7 @@ private slots:
     void updateButtonsState();
     void onExportSubscriptionsCsv();
     void onExportHistoryCsv();
-
+    void onToggleTheme(bool dark);
 
 private:
     void setupUi();
@@ -76,4 +77,6 @@ private:
 
     // Виджет аналитики
     AnalyticsWidget* m_analyticsWidget = nullptr;
+
+    QAction* m_darkThemeAction = nullptr;
 };
