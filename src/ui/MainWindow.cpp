@@ -2,7 +2,11 @@
 #include "SubscriptionDialog.h"
 #include "AnalyticsWidget.h"
 #include "ThemeManager.h"
+#include "NotificationBanner.h"
 
+#include <QStyle>
+#include <QSystemTrayIcon>
+#include <QTimer>
 #include <QFile>
 #include <QFileDialog>
 #include <QMenuBar>
@@ -101,6 +105,7 @@ MainWindow::MainWindow(QWidget* parent)
     m_analyticsWidget->applyTheme(savedTheme == Theme::Dark);
 
     reloadAllData();
+    QTimer::singleShot(300, this, &MainWindow::showStartupNotifications);
     statusBar()->showMessage("Готово к работе. База данных: " + dbPath);
 }
 
@@ -112,6 +117,9 @@ void MainWindow::setupUi() {
     mainLayout->setSpacing(12);
     mainLayout->setContentsMargins(14, 14, 14, 10);
 
+    m_notificationBanner = new NotificationBanner(central);
+    mainLayout->addWidget(m_notificationBanner);
+    
     mainLayout->addWidget(createSummaryBar());
 
     m_tabs = new QTabWidget(this);
@@ -252,6 +260,9 @@ void MainWindow::reloadAllData() {
     updateSummaryCards();
     m_analyticsWidget->updateData(m_subscriptions);
     updateButtonsState();
+    if (isVisible()) {
+        m_notificationBanner->updateNotifications(m_subscriptions);
+    }
 }
 
 void MainWindow::refreshCategoryFilter() {
@@ -625,4 +636,26 @@ void MainWindow::onToggleTheme(bool dark) {
     ThemeManager::applyTheme(dark ? Theme::Dark : Theme::Light);
     m_analyticsWidget->applyTheme(dark);
     populateSubscriptionsTable();
+}
+
+void MainWindow::showStartupNotifications() {
+    const QString message = m_notificationBanner->updateNotifications(m_subscriptions);
+    if (message.isEmpty()) {
+        return;
+    }
+
+    if (QSystemTrayIcon::isSystemTrayAvailable()) {
+        if (!m_trayIcon) {
+            m_trayIcon = new QSystemTrayIcon(this);
+            m_trayIcon->setIcon(style()->standardIcon(QStyle::SP_MessageBoxWarning));
+            m_trayIcon->setToolTip("Менеджер подписок и регулярных платежей");
+            m_trayIcon->show();
+        }
+        m_trayIcon->showMessage(
+            "Напоминание о подписках",
+            message,
+            QSystemTrayIcon::Information,
+            6000
+        );
+    }
 }

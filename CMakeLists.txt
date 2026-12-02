@@ -24,6 +24,8 @@ add_executable(SubscriptionManager
     src/ui/AnalyticsWidget.cpp
     src/ui/ThemeManager.h
     src/ui/ThemeManager.cpp
+    src/ui/NotificationBanner.h
+    src/ui/NotificationBanner.cpp
 )
 
 target_include_directories(SubscriptionManager PRIVATE src)

@@ -2,6 +2,48 @@
 
 #include <QApplication>
 #include <QSettings>
+#include <QColor>
+#include <QPalette>
+
+namespace {
+
+QPalette createLightPalette() {
+    QPalette p;
+    p.setColor(QPalette::Window, QColor("#f3f5f9"));
+    p.setColor(QPalette::WindowText, QColor("#1e293b"));
+    p.setColor(QPalette::Base, QColor("#ffffff"));
+    p.setColor(QPalette::AlternateBase, QColor("#f1f5f9"));
+    p.setColor(QPalette::ToolTipBase, QColor("#ffffff"));
+    p.setColor(QPalette::ToolTipText, QColor("#1e293b"));
+    p.setColor(QPalette::Text, QColor("#1e293b"));
+    p.setColor(QPalette::Button, QColor("#ffffff"));
+    p.setColor(QPalette::ButtonText, QColor("#1e293b"));
+    p.setColor(QPalette::BrightText, QColor("#ffffff"));
+    p.setColor(QPalette::Highlight, QColor("#2563eb"));
+    p.setColor(QPalette::HighlightedText, QColor("#ffffff"));
+    p.setColor(QPalette::PlaceholderText, QColor("#94a3b8"));
+    return p;
+}
+
+QPalette createDarkPalette() {
+    QPalette p;
+    p.setColor(QPalette::Window, QColor("#0f172a"));
+    p.setColor(QPalette::WindowText, QColor("#e2e8f0"));
+    p.setColor(QPalette::Base, QColor("#0f172a"));
+    p.setColor(QPalette::AlternateBase, QColor("#1e293b"));
+    p.setColor(QPalette::ToolTipBase, QColor("#1e293b"));
+    p.setColor(QPalette::ToolTipText, QColor("#f8fafc"));
+    p.setColor(QPalette::Text, QColor("#f8fafc"));
+    p.setColor(QPalette::Button, QColor("#334155"));
+    p.setColor(QPalette::ButtonText, QColor("#f8fafc"));
+    p.setColor(QPalette::BrightText, QColor("#ffffff"));
+    p.setColor(QPalette::Highlight, QColor("#3b82f6"));
+    p.setColor(QPalette::HighlightedText, QColor("#ffffff"));
+    p.setColor(QPalette::PlaceholderText, QColor("#64748b"));
+    return p;
+}
+
+} // namespace
 
 Theme ThemeManager::s_currentTheme = Theme::Light;
 
@@ -18,6 +60,7 @@ void ThemeManager::saveTheme(Theme theme) {
 
 void ThemeManager::applyTheme(Theme theme) {
     s_currentTheme = theme;
+    qApp->setPalette(theme == Theme::Dark ? createDarkPalette() : createLightPalette());
     qApp->setStyleSheet(theme == Theme::Dark ? darkStyleSheet() : lightStyleSheet());
     saveTheme(theme);
 }
@@ -219,6 +262,65 @@ QString ThemeManager::lightStyleSheet() {
             color: #64748b;
             border-top: 1px solid #e2e8f0;
         }
+        /* Баннер уведомлений */
+        QFrame#notificationBanner[severity="danger"] {
+            background-color: #ffe4e6;
+            border: 1px solid #fda4af;
+            border-radius: 8px;
+        }
+        QFrame#notificationBanner[severity="danger"] QLabel {
+            color: #9f1239;
+            font-weight: 600;
+            background: transparent;
+        }
+        QFrame#notificationBanner[severity="warning"] {
+            background-color: #fef3c7;
+            border: 1px solid #fcd34d;
+            border-radius: 8px;
+        }
+        QFrame#notificationBanner[severity="warning"] QLabel {
+            color: #92400e;
+            font-weight: 600;
+            background: transparent;
+        }
+        QPushButton#bannerCloseBtn {
+            background: transparent;
+            border: none;
+            color: #64748b;
+            font-weight: bold;
+            padding: 0px;
+        }
+        QPushButton#bannerCloseBtn:hover {
+            background-color: rgba(0, 0, 0, 0.08);
+            border-radius: 6px;
+        }
+            /* Выпадающий календарь */
+        QCalendarWidget QWidget {
+            alternate-background-color: #f1f5f9;
+        }
+        QCalendarWidget QWidget#qt_calendar_navigationbar {
+            background-color: #2563eb;
+            padding: 4px;
+        }
+        QCalendarWidget QToolButton {
+            color: #ffffff;
+            background-color: transparent;
+            font-weight: 600;
+            border-radius: 4px;
+            padding: 4px 8px;
+        }
+        QCalendarWidget QToolButton:hover {
+            background-color: #1d4ed8;
+        }
+        QCalendarWidget QAbstractItemView:enabled {
+            background-color: #ffffff;
+            color: #1e293b;
+            selection-background-color: #2563eb;
+            selection-color: #ffffff;
+        }
+        QCalendarWidget QAbstractItemView:disabled {
+            color: #94a3b8;
+        }
     )";
 }
 
@@ -412,6 +514,66 @@ QString ThemeManager::darkStyleSheet() {
             background-color: #1e293b;
             color: #94a3b8;
             border-top: 1px solid #334155;
+        }
+        /* Баннер уведомлений */
+        QFrame#notificationBanner[severity="danger"] {
+            background-color: #4c1d24;
+            border: 1px solid #881337;
+            border-radius: 8px;
+        }
+        QFrame#notificationBanner[severity="danger"] QLabel {
+            color: #fecdd3;
+            font-weight: 600;
+            background: transparent;
+        }
+        QFrame#notificationBanner[severity="warning"] {
+            background-color: #452c0e;
+            border: 1px solid #92400e;
+            border-radius: 8px;
+        }
+        QFrame#notificationBanner[severity="warning"] QLabel {
+            color: #fde68a;
+            font-weight: 600;
+            background: transparent;
+        }
+        QPushButton#bannerCloseBtn {
+            background: transparent;
+            border: none;
+            color: #cbd5e1;
+            font-weight: bold;
+            padding: 0px;
+        }
+        QPushButton#bannerCloseBtn:hover {
+            background-color: rgba(255, 255, 255, 0.12);
+            border-radius: 6px;
+        }
+            /* Выпадающий календарь */
+        QCalendarWidget QWidget {
+            alternate-background-color: #1e293b;
+        }
+        QCalendarWidget QWidget#qt_calendar_navigationbar {
+            background-color: #1e293b;
+            border-bottom: 1px solid #334155;
+            padding: 4px;
+        }
+        QCalendarWidget QToolButton {
+            color: #f8fafc;
+            background-color: transparent;
+            font-weight: 600;
+            border-radius: 4px;
+            padding: 4px 8px;
+        }
+        QCalendarWidget QToolButton:hover {
+            background-color: #334155;
+        }
+        QCalendarWidget QAbstractItemView:enabled {
+            background-color: #0f172a;
+            color: #e2e8f0;
+            selection-background-color: #3b82f6;
+            selection-color: #ffffff;
+        }
+        QCalendarWidget QAbstractItemView:disabled {
+            color: #475569;
         }
     )";
 }

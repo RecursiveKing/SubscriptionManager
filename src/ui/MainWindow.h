@@ -14,6 +14,8 @@ class QLineEdit;
 class QPushButton;
 class QTabWidget;
 class QTableWidget;
+class NotificationBanner;
+class QSystemTrayIcon;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -45,6 +47,7 @@ private:
     void populateHistoryTable();
     void updateSummaryCards();
     void setupMenuBar();
+    void showStartupNotifications();
 
     int selectedSubscriptionId() const;
     const Subscription* findSubscriptionById(int id) const;
@@ -78,5 +81,10 @@ private:
     // Виджет аналитики
     AnalyticsWidget* m_analyticsWidget = nullptr;
 
+    // Переключение темы
     QAction* m_darkThemeAction = nullptr;
+
+    // Баннер с уведомлением
+    NotificationBanner* m_notificationBanner = nullptr;
+    QSystemTrayIcon* m_trayIcon = nullptr;
 };
