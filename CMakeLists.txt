@@ -30,6 +30,10 @@ add_executable(SubscriptionManager
     src/models/CurrencyConverter.cpp
     src/ui/CurrencyRatesDialog.h
     src/ui/CurrencyRatesDialog.cpp
+    src/models/StatementImporter.h
+    src/models/StatementImporter.cpp
+    src/ui/ImportStatementDialog.h
+    src/ui/ImportStatementDialog.cpp
 )
 
 target_include_directories(SubscriptionManager PRIVATE src)

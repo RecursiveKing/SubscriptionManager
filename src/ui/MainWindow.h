@@ -38,6 +38,7 @@ private slots:
     void onToggleConvertToByn(bool enabled);
     void onToggleActive();
     void onTableContextMenu(const QPoint& pos);
+    void onImportBankStatementCsv();
 
 private:
     void setupUi();

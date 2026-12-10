@@ -5,6 +5,7 @@
 #include "NotificationBanner.h"
 #include "CurrencyRatesDialog.h"
 #include "models\CurrencyConverter.h"
+#include "ImportStatementDialog.h"
 
 #include <QMenu>
 #include <QShortcut>
@@ -632,9 +633,31 @@ void MainWindow::onMarkAsPaid() {
 
 void MainWindow::setupMenuBar() {
     auto* fileMenu = menuBar()->addMenu("Файл");
-    auto* viewMenu = menuBar()->addMenu("Вид");
-    auto* settingsMenu = menuBar()->addMenu("Настройки");
 
+    auto* importAction = fileMenu->addAction("Импорт выписки из CSV...");
+    fileMenu->addSeparator();
+    auto* exportSubsAction = fileMenu->addAction("Экспорт подписок в CSV...");
+    auto* exportHistoryAction = fileMenu->addAction("Экспорт истории платежей в CSV...");
+    fileMenu->addSeparator();
+    auto* exitAction = fileMenu->addAction("Выход");
+
+    connect(importAction, &QAction::triggered,
+            this, &MainWindow::onImportBankStatementCsv);
+    connect(exportSubsAction, &QAction::triggered,
+            this, &MainWindow::onExportSubscriptionsCsv);
+    connect(exportHistoryAction, &QAction::triggered,
+            this, &MainWindow::onExportHistoryCsv);
+    connect(exitAction, &QAction::triggered, this, &QWidget::close);
+
+    auto* viewMenu = menuBar()->addMenu("Вид");
+    m_darkThemeAction = viewMenu->addAction("Тёмная тема");
+    m_darkThemeAction->setCheckable(true);
+    m_darkThemeAction->setShortcut(QKeySequence("Ctrl+T"));
+
+    connect(m_darkThemeAction, &QAction::triggered,
+            this, &MainWindow::onToggleTheme);
+
+    auto* settingsMenu = menuBar()->addMenu("Настройки");
     auto* ratesAction = settingsMenu->addAction("Курсы валют...");
     m_convertToBynAction = settingsMenu->addAction("Сводить итоги в BYN");
     m_convertToBynAction->setCheckable(true);
@@ -643,23 +666,6 @@ void MainWindow::setupMenuBar() {
             this, &MainWindow::onEditCurrencyRates);
     connect(m_convertToBynAction, &QAction::triggered,
             this, &MainWindow::onToggleConvertToByn);
-    m_darkThemeAction = viewMenu->addAction("Тёмная тема");
-    m_darkThemeAction->setCheckable(true);
-    m_darkThemeAction->setShortcut(QKeySequence("Ctrl+T"));
-
-    connect(m_darkThemeAction, &QAction::triggered,
-            this, &MainWindow::onToggleTheme);
-
-    auto* exportSubsAction = fileMenu->addAction("Экспорт подписок в CSV...");
-    auto* exportHistoryAction = fileMenu->addAction("Экспорт истории платежей в CSV...");
-    fileMenu->addSeparator();
-    auto* exitAction = fileMenu->addAction("Выход");
-
-    connect(exportSubsAction, &QAction::triggered,
-            this, &MainWindow::onExportSubscriptionsCsv);
-    connect(exportHistoryAction, &QAction::triggered,
-            this, &MainWindow::onExportHistoryCsv);
-    connect(exitAction, &QAction::triggered, this, &QWidget::close);
 }
 
 void MainWindow::onExportSubscriptionsCsv() {
@@ -836,4 +842,26 @@ void MainWindow::onTableContextMenu(const QPoint& pos) {
 
     // Координаты pos приходят относительно viewport таблицы, переводим их в экранные
     menu.exec(m_subsTable->viewport()->mapToGlobal(pos));
+}
+
+void MainWindow::onImportBankStatementCsv() {
+    ImportStatementDialog dialog(m_subscriptions, this);
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+
+    const auto toAdd = dialog.selectedSubscriptions();
+    int addedCount = 0;
+    for (Subscription sub : toAdd) {
+        if (m_db.addSubscription(sub)) {
+            ++addedCount;
+        }
+    }
+
+    if (addedCount > 0) {
+        reloadAllData();
+        statusBar()->showMessage(
+            QString("Импортировано подписок из выписки: %1").arg(addedCount),
+            5000);
+    }
 }
