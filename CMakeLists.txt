@@ -38,6 +38,10 @@ add_executable(SubscriptionManager
     src/ui/BadgeDelegate.cpp
 )
 
+if(WIN32)
+    target_sources(SubscriptionManager PRIVATE resources/app.rc)
+endif()
+
 set_target_properties(SubscriptionManager PROPERTIES
     WIN32_EXECUTABLE TRUE
 )

@@ -4,6 +4,9 @@ build-release/
 out/
 dist/
 
+# Релиз
+release_packages/
+
 # Локальные файлы базы данных
 *.db
 *.db-journal
