@@ -26,6 +26,10 @@ add_executable(SubscriptionManager
     src/ui/ThemeManager.cpp
     src/ui/NotificationBanner.h
     src/ui/NotificationBanner.cpp
+    src/models/CurrencyConverter.h
+    src/models/CurrencyConverter.cpp
+    src/ui/CurrencyRatesDialog.h
+    src/ui/CurrencyRatesDialog.cpp
 )
 
 target_include_directories(SubscriptionManager PRIVATE src)

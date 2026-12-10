@@ -1,4 +1,5 @@
 #include "AnalyticsWidget.h"
+#include "models\CurrencyConverter.h"
 
 #include <algorithm>
 
@@ -99,9 +100,9 @@ void AnalyticsWidget::updateData(const QVector<Subscription>& subscriptions) {
     m_currencyCombo->clear();
 
     if (currencies.isEmpty()) {
-        m_currencyCombo->addItem("BYN");
+        m_currencyCombo->addItem("Все (в BYN)");
     } else {
-        // Ставим BYN первым в списке, если он есть
+        m_currencyCombo->addItem("Все (в BYN)");
         if (currencies.contains("BYN")) {
             m_currencyCombo->addItem("BYN");
             currencies.remove("BYN");
@@ -134,17 +135,26 @@ void AnalyticsWidget::applyTheme(bool isDark) {
 }
 
 void AnalyticsWidget::rebuildChart() {
-    const QString currency = m_currencyCombo->currentText();
+    const QString selectedMode = m_currencyCombo->currentText();
+    const bool allInByn = (selectedMode == "Все (в BYN)");
+    const QString displayCurrency = allInByn ? "BYN" : selectedMode;
 
     // Группируем ежемесячные расходы по категориям
     QMap<QString, double> monthlyByCategory;
     double totalMonthly = 0.0;
 
     for (const auto& sub : m_subscriptions) {
-        if (!sub.active || sub.currency != currency) {
+        if (!sub.active) {
             continue;
         }
-        const double cost = sub.monthlyCost();
+        if (!allInByn && sub.currency != selectedMode) {
+            continue;
+        }
+
+        const double cost = allInByn
+            ? CurrencyConverter::toByn(sub.monthlyCost(), sub.currency)
+            : sub.monthlyCost();
+
         monthlyByCategory[sub.category] += cost;
         totalMonthly += cost;
     }
@@ -154,8 +164,8 @@ void AnalyticsWidget::rebuildChart() {
     m_breakdownTable->setRowCount(0);
 
     if (monthlyByCategory.isEmpty() || totalMonthly <= 0.0) {
-        m_chart->setTitle(QString("Нет активных подписок в валюте %1").arg(currency));
-        m_totalInfoLabel->setText("Итого: 0.00 " + currency + " / мес");
+        m_chart->setTitle(QString("Нет активных подписок в валюте %1").arg(displayCurrency));
+        m_totalInfoLabel->setText("Итого: 0.00 " + displayCurrency+ " / мес");
         return;
     }
 
@@ -198,9 +208,9 @@ void AnalyticsWidget::rebuildChart() {
 
         auto* catItem = new QTableWidgetItem(category);
         auto* monthItem = new QTableWidgetItem(
-            QString("%1 %2").arg(monthly, 0, 'f', 2).arg(currency));
+            QString("%1 %2").arg(monthly, 0, 'f', 2).arg(displayCurrency));
         auto* yearItem = new QTableWidgetItem(
-            QString("%1 %2").arg(yearly, 0, 'f', 2).arg(currency));
+            QString("%1 %2").arg(yearly, 0, 'f', 2).arg(displayCurrency));
         auto* shareItem = new QTableWidgetItem(QString("%1%").arg(share, 0, 'f', 1));
 
         monthItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
@@ -214,11 +224,11 @@ void AnalyticsWidget::rebuildChart() {
     }
 
     m_chart->addSeries(series);
-    m_chart->setTitle(QString("Расходы по категориям в месяц (%1)").arg(currency));
+    m_chart->setTitle(QString("Расходы по категориям в месяц (%1)").arg(displayCurrency));
 
     m_totalInfoLabel->setText(
         QString("Итого: %1 %3 / мес  (%2 %3 / год)")
             .arg(totalMonthly, 0, 'f', 2)
             .arg(totalMonthly * 12.0, 0, 'f', 2)
-            .arg(currency));
+            .arg(displayCurrency));
 }

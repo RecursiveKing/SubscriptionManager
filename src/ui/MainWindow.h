@@ -34,6 +34,8 @@ private slots:
     void onExportSubscriptionsCsv();
     void onExportHistoryCsv();
     void onToggleTheme(bool dark);
+    void onEditCurrencyRates();
+    void onToggleConvertToByn(bool enabled);
 
 private:
     void setupUi();
@@ -87,4 +89,7 @@ private:
     // Баннер с уведомлением
     NotificationBanner* m_notificationBanner = nullptr;
     QSystemTrayIcon* m_trayIcon = nullptr;
+
+    // Конвертация в BYN
+    QAction* m_convertToBynAction = nullptr;
 };

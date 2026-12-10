@@ -3,6 +3,8 @@
 #include "AnalyticsWidget.h"
 #include "ThemeManager.h"
 #include "NotificationBanner.h"
+#include "CurrencyRatesDialog.h"
+#include "models\CurrencyConverter.h"
 
 #include <QStyle>
 #include <QSystemTrayIcon>
@@ -97,7 +99,11 @@ MainWindow::MainWindow(QWidget* parent)
                               "Не удалось открыть базу данных:\n" + m_db.lastError());
     }
 
+    CurrencyConverter::load();
+
     setupUi();
+
+    m_convertToBynAction->setChecked(CurrencyConverter::convertSummaryToByn());
 
     const Theme savedTheme = ThemeManager::loadTheme();
     ThemeManager::applyTheme(savedTheme);
@@ -399,6 +405,9 @@ void MainWindow::populateHistoryTable() {
 void MainWindow::updateSummaryCards() {
     QMap<QString, double> monthlyTotals;
     QMap<QString, double> yearlyTotals;
+    double monthlyByn = 0.0;
+    double yearlyByn = 0.0;
+    bool hasForeignCurrency = false;
 
     const Subscription* nearest = nullptr;
 
@@ -406,16 +415,44 @@ void MainWindow::updateSummaryCards() {
         if (!sub.active) {
             continue;
         }
-        monthlyTotals[sub.currency] += sub.monthlyCost();
-        yearlyTotals[sub.currency] += sub.yearlyCost();
+        const double mCost = sub.monthlyCost();
+        const double yCost = sub.yearlyCost();
+
+        monthlyTotals[sub.currency] += mCost;
+        yearlyTotals[sub.currency] += yCost;
+
+        monthlyByn += CurrencyConverter::toByn(mCost, sub.currency);
+        yearlyByn += CurrencyConverter::toByn(yCost, sub.currency);
+
+        if (sub.currency != "BYN") {
+            hasForeignCurrency = true;
+        }
 
         if (nearest == nullptr || sub.nextPaymentDate < nearest->nextPaymentDate) {
             nearest = &sub;
         }
     }
 
-    m_monthlyTotalLabel->setText(formatCurrencyTotals(monthlyTotals));
-    m_yearlyTotalLabel->setText(formatCurrencyTotals(yearlyTotals));
+    const QString exactMonthly = formatCurrencyTotals(monthlyTotals);
+    const QString exactYearly = formatCurrencyTotals(yearlyTotals);
+
+    if (CurrencyConverter::convertSummaryToByn()) {
+        const QString prefix = hasForeignCurrency ? "≈ " : "";
+        m_monthlyTotalLabel->setText(
+            QString("%1%2 BYN").arg(prefix).arg(monthlyByn, 0, 'f', 2));
+        m_yearlyTotalLabel->setText(
+            QString("%1%2 BYN").arg(prefix).arg(yearlyByn, 0, 'f', 2));
+
+        m_monthlyTotalLabel->setToolTip(
+            hasForeignCurrency ? "По валютам: " + exactMonthly : "");
+        m_yearlyTotalLabel->setToolTip(
+            hasForeignCurrency ? "По валютам: " + exactYearly : "");
+    } else {
+        m_monthlyTotalLabel->setText(exactMonthly);
+        m_yearlyTotalLabel->setText(exactYearly);
+        m_monthlyTotalLabel->setToolTip("");
+        m_yearlyTotalLabel->setToolTip("");
+    }
 
     if (nearest != nullptr) {
         m_nextPaymentLabel->setText(
@@ -534,6 +571,16 @@ void MainWindow::onMarkAsPaid() {
 void MainWindow::setupMenuBar() {
     auto* fileMenu = menuBar()->addMenu("Файл");
     auto* viewMenu = menuBar()->addMenu("Вид");
+    auto* settingsMenu = menuBar()->addMenu("Настройки");
+
+    auto* ratesAction = settingsMenu->addAction("Курсы валют...");
+    m_convertToBynAction = settingsMenu->addAction("Сводить итоги в BYN");
+    m_convertToBynAction->setCheckable(true);
+
+    connect(ratesAction, &QAction::triggered,
+            this, &MainWindow::onEditCurrencyRates);
+    connect(m_convertToBynAction, &QAction::triggered,
+            this, &MainWindow::onToggleConvertToByn);
     m_darkThemeAction = viewMenu->addAction("Тёмная тема");
     m_darkThemeAction->setCheckable(true);
     m_darkThemeAction->setShortcut(QKeySequence("Ctrl+T"));
@@ -658,4 +705,18 @@ void MainWindow::showStartupNotifications() {
             6000
         );
     }
+}
+
+void MainWindow::onEditCurrencyRates() {
+    CurrencyRatesDialog dialog(this);
+    if (dialog.exec() == QDialog::Accepted) {
+        updateSummaryCards();
+        m_analyticsWidget->updateData(m_subscriptions);
+        statusBar()->showMessage("Курсы валют обновлены", 4000);
+    }
+}
+
+void MainWindow::onToggleConvertToByn(bool enabled) {
+    CurrencyConverter::setConvertSummaryToByn(enabled);
+    updateSummaryCards();
 }
