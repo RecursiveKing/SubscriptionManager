@@ -6,7 +6,12 @@
 #include "CurrencyRatesDialog.h"
 #include "models\CurrencyConverter.h"
 #include "ImportStatementDialog.h"
+#include "BadgeDelegate.h"
 
+#include <QEasingCurve>
+#include <QGraphicsDropShadowEffect>
+#include <QPropertyAnimation>
+#include <QVariantAnimation>
 #include <QMenu>
 #include <QShortcut>
 #include <QStyle>
@@ -66,13 +71,24 @@ public:
 };
 
 // Вспомогательная функция: собирает красивую карточку для верхней панели
-QFrame* buildCard(const QString& title, QLabel*& valueLabel, QWidget* parent) {
+QFrame* buildCard(const QString& title,
+                  const QString& accent,
+                  QLabel*& valueLabel,
+                  QWidget* parent)
+{
     auto* card = new QFrame(parent);
     card->setObjectName("summaryCard");
+    card->setProperty("accent", accent);
     card->setFrameShape(QFrame::StyledPanel);
 
+    auto* shadow = new QGraphicsDropShadowEffect(card);
+    shadow->setBlurRadius(18);
+    shadow->setOffset(0, 4);
+    shadow->setColor(QColor(15, 23, 42, 28));
+    card->setGraphicsEffect(shadow);
+
     auto* layout = new QVBoxLayout(card);
-    layout->setContentsMargins(12, 8, 12, 8);
+    layout->setContentsMargins(14, 10, 14, 10);
     layout->setSpacing(4);
 
     auto* titleLbl = new QLabel(title, card);
@@ -119,6 +135,7 @@ MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent)
 {
     setWindowTitle("Менеджер подписок и регулярных платежей");
+    setWindowIcon(ThemeManager::createAppIcon());
     resize(1040, 660);
 
     const QString dbPath = QCoreApplication::applicationDirPath() + "/subscriptions.db";
@@ -174,9 +191,9 @@ QWidget* MainWindow::createSummaryBar() {
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(12);
 
-    layout->addWidget(buildCard("Расходы в месяц", m_monthlyTotalLabel, container), 1);
-    layout->addWidget(buildCard("Расходы в год", m_yearlyTotalLabel, container), 1);
-    layout->addWidget(buildCard("Ближайшее списание", m_nextPaymentLabel, container), 1);
+    layout->addWidget(buildCard("Расходы в месяц", "blue", m_monthlyTotalLabel, container), 1);
+    layout->addWidget(buildCard("Расходы в год", "emerald", m_yearlyTotalLabel, container), 1);
+    layout->addWidget(buildCard("Ближайшее списание", "amber", m_nextPaymentLabel, container), 1);
 
     return container;
 }
@@ -217,6 +234,9 @@ QWidget* MainWindow::createSubscriptionsTab() {
     m_subsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_subsTable->setAlternatingRowColors(true);
     m_subsTable->verticalHeader()->setVisible(false);
+    m_subsTable->verticalHeader()->setDefaultSectionSize(38);
+    m_subsTable->setItemDelegateForColumn(1, new BadgeDelegate(BadgeDelegate::Mode::Category, m_subsTable));
+    m_subsTable->setItemDelegateForColumn(6, new BadgeDelegate(BadgeDelegate::Mode::Status, m_subsTable));
     m_subsTable->setSortingEnabled(true);
     m_subsTable->setContextMenuPolicy(Qt::CustomContextMenu);
 
@@ -297,6 +317,7 @@ QWidget* MainWindow::createHistoryTab() {
     m_historyTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_historyTable->setAlternatingRowColors(true);
     m_historyTable->verticalHeader()->setVisible(false);
+    m_historyTable->verticalHeader()->setDefaultSectionSize(34);
     m_historyTable->setSortingEnabled(true);
 
     auto* header = m_historyTable->horizontalHeader();
@@ -501,16 +522,43 @@ void MainWindow::updateSummaryCards() {
 
     if (CurrencyConverter::convertSummaryToByn()) {
         const QString prefix = hasForeignCurrency ? "≈ " : "";
-        m_monthlyTotalLabel->setText(
-            QString("%1%2 BYN").arg(prefix).arg(monthlyByn, 0, 'f', 2));
-        m_yearlyTotalLabel->setText(
-            QString("%1%2 BYN").arg(prefix).arg(yearlyByn, 0, 'f', 2));
+
+        auto animateLabel = [this, prefix](QVariantAnimation*& anim,
+                                            double& currentVal,
+                                            double targetVal,
+                                            QLabel* label) {
+            if (!anim) {
+                anim = new QVariantAnimation(this);
+                anim->setDuration(320);
+                anim->setEasingCurve(QEasingCurve::OutCubic);
+            }
+            anim->stop();
+            anim->disconnect();
+
+            connect(anim, &QVariantAnimation::valueChanged, this,
+                    [label, prefix, &currentVal](const QVariant& val) {
+                        currentVal = val.toDouble();
+                        label->setText(QString("%1%2 BYN").arg(prefix).arg(currentVal, 0, 'f', 2));
+                    });
+
+            anim->setStartValue(currentVal);
+            anim->setEndValue(targetVal);
+            anim->start();
+        };
+
+        animateLabel(m_monthlyAnim, m_displayedMonthlyByn, monthlyByn, m_monthlyTotalLabel);
+        animateLabel(m_yearlyAnim, m_displayedYearlyByn, yearlyByn, m_yearlyTotalLabel);
 
         m_monthlyTotalLabel->setToolTip(
             hasForeignCurrency ? "По валютам: " + exactMonthly : "");
         m_yearlyTotalLabel->setToolTip(
             hasForeignCurrency ? "По валютам: " + exactYearly : "");
     } else {
+        if (m_monthlyAnim) m_monthlyAnim->stop();
+        if (m_yearlyAnim) m_yearlyAnim->stop();
+        m_displayedMonthlyByn = monthlyByn;
+        m_displayedYearlyByn = yearlyByn;
+
         m_monthlyTotalLabel->setText(exactMonthly);
         m_yearlyTotalLabel->setText(exactYearly);
         m_monthlyTotalLabel->setToolTip("");
@@ -762,7 +810,7 @@ void MainWindow::showStartupNotifications() {
     if (QSystemTrayIcon::isSystemTrayAvailable()) {
         if (!m_trayIcon) {
             m_trayIcon = new QSystemTrayIcon(this);
-            m_trayIcon->setIcon(style()->standardIcon(QStyle::SP_MessageBoxWarning));
+            m_trayIcon->setIcon(ThemeManager::createAppIcon());
             m_trayIcon->setToolTip("Менеджер подписок и регулярных платежей");
             m_trayIcon->show();
         }

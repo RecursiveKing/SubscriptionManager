@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QString>
+#include <QIcon>
 
 enum class Theme {
     Light,
@@ -13,6 +14,7 @@ public:
     static void saveTheme(Theme theme);
     static void applyTheme(Theme theme);
     static Theme currentTheme();
+    static QIcon createAppIcon();
 
 private:
     static QString lightStyleSheet();

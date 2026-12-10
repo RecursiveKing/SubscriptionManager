@@ -4,6 +4,10 @@
 #include <QSettings>
 #include <QColor>
 #include <QPalette>
+#include <QLinearGradient>
+#include <QPainter>
+#include <Qpen>
+#include <QPixmap>
 
 namespace {
 
@@ -69,6 +73,36 @@ Theme ThemeManager::currentTheme() {
     return s_currentTheme;
 }
 
+QIcon ThemeManager::createAppIcon() {
+    QPixmap pixmap(64, 64);
+    pixmap.fill(Qt::transparent);
+
+    QPainter p(&pixmap);
+    p.setRenderHint(QPainter::Antialiasing, true);
+
+    // Градиентная скруглённая подложка
+    QLinearGradient grad(0, 0, 64, 64);
+    grad.setColorAt(0.0, QColor("#3b82f6"));
+    grad.setColorAt(1.0, QColor("#6366f1"));
+
+    p.setPen(Qt::NoPen);
+    p.setBrush(grad);
+    p.drawRoundedRect(4, 4, 56, 56, 14, 14);
+
+    // Стилизованная банковская карта / регулярный платёж
+    p.setPen(QPen(Qt::white, 3.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(Qt::NoBrush);
+    p.drawRoundedRect(15, 21, 34, 22, 4, 4);
+    p.drawLine(15, 29, 49, 29);
+
+    // Небольшой яркий маркер-индикатор в углу карты
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor("#34d399"));
+    p.drawEllipse(QPointF(42, 37), 3.2, 3.2);
+
+    return QIcon(pixmap);
+}
+
 QString ThemeManager::lightStyleSheet() {
     return R"(
         QMainWindow, QDialog {
@@ -88,6 +122,15 @@ QString ThemeManager::lightStyleSheet() {
             border: 1px solid #e2e8f0;
             border-radius: 10px;
             padding: 8px;
+        }
+        QFrame#summaryCard[accent="blue"] {
+            border-left: 4px solid #3b82f6;
+        }
+        QFrame#summaryCard[accent="emerald"] {
+            border-left: 4px solid #10b981;
+        }
+        QFrame#summaryCard[accent="amber"] {
+            border-left: 4px solid #f59e0b;
         }
         QLabel#cardTitle {
             color: #64748b;
@@ -343,6 +386,15 @@ QString ThemeManager::darkStyleSheet() {
             border: 1px solid #334155;
             border-radius: 10px;
             padding: 8px;
+        }
+        QFrame#summaryCard[accent="blue"] {
+            border-left: 4px solid #3b82f6;
+        }
+        QFrame#summaryCard[accent="emerald"] {
+            border-left: 4px solid #10b981;
+        }
+        QFrame#summaryCard[accent="amber"] {
+            border-left: 4px solid #f59e0b;
         }
         QLabel#cardTitle {
             color: #94a3b8;

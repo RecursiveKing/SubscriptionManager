@@ -34,6 +34,8 @@ add_executable(SubscriptionManager
     src/models/StatementImporter.cpp
     src/ui/ImportStatementDialog.h
     src/ui/ImportStatementDialog.cpp
+    src/ui/BadgeDelegate.h
+    src/ui/BadgeDelegate.cpp
 )
 
 target_include_directories(SubscriptionManager PRIVATE src)

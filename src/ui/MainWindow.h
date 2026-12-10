@@ -16,6 +16,7 @@ class QTabWidget;
 class QTableWidget;
 class NotificationBanner;
 class QSystemTrayIcon;
+class QVariantAnimation;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -95,4 +96,10 @@ private:
 
     // Конвертация в BYN
     QAction* m_convertToBynAction = nullptr;
+
+    // Анимация пересчёта сумм в карточках
+    QVariantAnimation* m_monthlyAnim = nullptr;
+    QVariantAnimation* m_yearlyAnim = nullptr;
+    double m_displayedMonthlyByn = 0.0;
+    double m_displayedYearlyByn = 0.0;
 };

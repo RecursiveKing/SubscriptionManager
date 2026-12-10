@@ -1,5 +1,6 @@
 #include "AnalyticsWidget.h"
 #include "models\CurrencyConverter.h"
+#include "BadgeDelegate.h"
 
 #include <algorithm>
 
@@ -55,6 +56,7 @@ void AnalyticsWidget::setupUi() {
     m_chart->setAnimationOptions(QChart::SeriesAnimations);
     m_chart->legend()->setAlignment(Qt::AlignBottom);
     m_chart->setBackgroundRoundness(8);
+    m_chart->legend()->hide();
 
     m_chartView = new QChartView(m_chart, this);
     m_chartView->setRenderHint(QPainter::Antialiasing);
@@ -178,15 +180,9 @@ void AnalyticsWidget::rebuildChart() {
     std::sort(sorted.begin(), sorted.end(),
               [](const auto& a, const auto& b) { return a.second > b.second; });
 
-    // Палитра цветов для секторов диаграммы
-    const QList<QColor> palette = {
-        QColor("#3b82f6"), QColor("#10b981"), QColor("#f59e0b"),
-        QColor("#ef4444"), QColor("#8b5cf6"), QColor("#ec4899"),
-        QColor("#14b8a6"), QColor("#f97316")
-    };
-
     auto* series = new QPieSeries();
-    series->setHoleSize(0.35); // Делаем кольцевую диаграмму (Donut chart)
+    series->setHoleSize(0.38);
+    series->setPieSize(0.60); // было по умолчанию 0.70 — дал запас для выдвижения и подписей
 
     for (int i = 0; i < sorted.size(); ++i) {
         const QString& category = sorted[i].first;
@@ -194,13 +190,27 @@ void AnalyticsWidget::rebuildChart() {
         const double yearly = monthly * 12.0;
         const double share = (monthly / totalMonthly) * 100.0;
 
-        // Добавляем сектор на график
+        // Добавляем сектор на график с тем же цветом, что и бейдж в таблице
         QPieSlice* slice = series->append(category, monthly);
-        slice->setColor(palette[i % palette.size()]);
+        slice->setColor(BadgeDelegate::categoryColor(category));
         slice->setLabel(QString("%1 (%2%)").arg(category).arg(share, 0, 'f', 1));
-        slice->setLabelVisible(share >= 6.0); // Подписываем крупные сектора, чтобы текст не налезал
+
+        const bool alwaysShowLabel = (share >= 6.0);
+        slice->setLabelVisible(alwaysShowLabel);
         slice->setLabelColor(m_isDark ? QColor("#e2e8f0") : QColor("#1e293b"));
         slice->setBorderColor(m_isDark ? QColor("#1e293b") : QColor("#ffffff"));
+        slice->setBorderWidth(2);
+        slice->setLabelArmLengthFactor(0.10);
+
+        // Интерактивное выдвижение и подсветка при наведении мыши
+        connect(slice, &QPieSlice::hovered, this, [slice, alwaysShowLabel](bool hovered) {
+            slice->setExploded(hovered);
+            slice->setExplodeDistanceFactor(0.05);
+            slice->setLabelVisible(hovered || alwaysShowLabel);
+            QFont f = slice->labelFont();
+            f.setBold(hovered);
+            slice->setLabelFont(f);
+        });
 
         // Заполняем строку в таблице справа
         int row = m_breakdownTable->rowCount();
