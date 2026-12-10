@@ -1,11 +1,16 @@
 # Папка сборки CMake
 build/
+build-release/
 out/
+dist/
 
 # Локальные файлы базы данных
 *.db
 *.db-journal
 *.sqlite
+
+# CSV
+*.csv
 
 # Служебные настройки VS Code
 .vscode/
