@@ -524,9 +524,9 @@ void MainWindow::updateSummaryCards() {
         const QString prefix = hasForeignCurrency ? "≈ " : "";
 
         auto animateLabel = [this, prefix](QVariantAnimation*& anim,
-                                            double& currentVal,
-                                            double targetVal,
-                                            QLabel* label) {
+                                    double& currentVal,
+                                    double targetVal,
+                                    QLabel* label) {
             if (!anim) {
                 anim = new QVariantAnimation(this);
                 anim->setDuration(320);
@@ -535,11 +535,17 @@ void MainWindow::updateSummaryCards() {
             anim->stop();
             anim->disconnect();
 
+            if (qAbs(currentVal - targetVal) < 0.005) {
+                currentVal = targetVal;
+                label->setText(QString("%1%2 BYN").arg(prefix).arg(currentVal, 0, 'f', 2));
+                return;
+            }
+
             connect(anim, &QVariantAnimation::valueChanged, this,
                     [label, prefix, &currentVal](const QVariant& val) {
-                        currentVal = val.toDouble();
-                        label->setText(QString("%1%2 BYN").arg(prefix).arg(currentVal, 0, 'f', 2));
-                    });
+                    currentVal = val.toDouble();
+                    label->setText(QString("%1%2 BYN").arg(prefix).arg(currentVal, 0, 'f', 2));
+                });
 
             anim->setStartValue(currentVal);
             anim->setEndValue(targetVal);
@@ -802,25 +808,28 @@ void MainWindow::onToggleTheme(bool dark) {
 }
 
 void MainWindow::showStartupNotifications() {
+    if (QSystemTrayIcon::isSystemTrayAvailable() && !m_trayIcon) {
+        m_trayIcon = new QSystemTrayIcon(this);
+        m_trayIcon->setIcon(ThemeManager::createAppIcon());
+        m_trayIcon->setToolTip("Менеджер подписок и регулярных платежей");
+        m_trayIcon->show();
+    }
+
     const QString message = m_notificationBanner->updateNotifications(m_subscriptions);
-    if (message.isEmpty()) {
+    if (message.isEmpty() || !m_trayIcon) {
         return;
     }
 
-    if (QSystemTrayIcon::isSystemTrayAvailable()) {
-        if (!m_trayIcon) {
-            m_trayIcon = new QSystemTrayIcon(this);
-            m_trayIcon->setIcon(ThemeManager::createAppIcon());
-            m_trayIcon->setToolTip("Менеджер подписок и регулярных платежей");
-            m_trayIcon->show();
+    QTimer::singleShot(1000, this, [this, message]() {
+        if (m_trayIcon && m_trayIcon->isVisible()) {
+            m_trayIcon->showMessage(
+                "Напоминание о подписках",
+                message,
+                QSystemTrayIcon::Information,
+                6000
+            );
         }
-        m_trayIcon->showMessage(
-            "Напоминание о подписках",
-            message,
-            QSystemTrayIcon::Information,
-            6000
-        );
-    }
+    });
 }
 
 void MainWindow::onEditCurrencyRates() {
