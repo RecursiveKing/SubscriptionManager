@@ -6,6 +6,8 @@
 #include "CurrencyRatesDialog.h"
 #include "models\CurrencyConverter.h"
 
+#include <QMenu>
+#include <QShortcut>
 #include <QStyle>
 #include <QSystemTrayIcon>
 #include <QTimer>
@@ -36,6 +38,31 @@
 #include <QKeySequence>
 
 namespace {
+
+constexpr int SortRole = Qt::UserRole + 1;
+
+// Ячейка таблицы с умной сортировкой (по числам и датам вместо строк)
+class SortableTableItem : public QTableWidgetItem {
+public:
+    using QTableWidgetItem::QTableWidgetItem;
+
+    bool operator<(const QTableWidgetItem& other) const override {
+        const QVariant a = data(SortRole);
+        const QVariant b = other.data(SortRole);
+        if (a.isValid() && b.isValid()) {
+            if (a.typeId() == QMetaType::Double || b.typeId() == QMetaType::Double) {
+                return a.toDouble() < b.toDouble();
+            }
+            if (a.typeId() == QMetaType::LongLong || b.typeId() == QMetaType::LongLong) {
+                return a.toLongLong() < b.toLongLong();
+            }
+            if (a.typeId() == QMetaType::Int || b.typeId() == QMetaType::Int) {
+                return a.toInt() < b.toInt();
+            }
+        }
+        return QTableWidgetItem::operator<(other);
+    }
+};
 
 // Вспомогательная функция: собирает красивую карточку для верхней панели
 QFrame* buildCard(const QString& title, QLabel*& valueLabel, QWidget* parent) {
@@ -189,6 +216,8 @@ QWidget* MainWindow::createSubscriptionsTab() {
     m_subsTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_subsTable->setAlternatingRowColors(true);
     m_subsTable->verticalHeader()->setVisible(false);
+    m_subsTable->setSortingEnabled(true);
+    m_subsTable->setContextMenuPolicy(Qt::CustomContextMenu);
 
     auto* header = m_subsTable->horizontalHeader();
     header->setSectionResizeMode(0, QHeaderView::Stretch);
@@ -211,6 +240,9 @@ QWidget* MainWindow::createSubscriptionsTab() {
     m_addBtn->setObjectName("primaryButton");
     m_paidBtn->setObjectName("successButton");
     m_deleteBtn->setObjectName("dangerButton");
+    m_addBtn->setToolTip("Добавить новую подписку (Ctrl+N)");
+    m_editBtn->setToolTip("Редактировать выбранную подписку (Ctrl+E)");
+    m_deleteBtn->setToolTip("Удалить выбранную подписку (Del)");
 
     btnLayout->addWidget(m_addBtn);
     btnLayout->addWidget(m_editBtn);
@@ -233,6 +265,22 @@ QWidget* MainWindow::createSubscriptionsTab() {
             this, &MainWindow::updateButtonsState);
     connect(m_subsTable, &QTableWidget::cellDoubleClicked,
             this, [this](int, int) { onEditSubscription(); });
+    connect(m_subsTable, &QTableWidget::customContextMenuRequested,
+        this, &MainWindow::onTableContextMenu);
+
+    auto* addShortcut = new QShortcut(QKeySequence("Ctrl+N"), this);
+    connect(addShortcut, &QShortcut::activated,
+            this, &MainWindow::onAddSubscription);
+
+    auto* editShortcut = new QShortcut(QKeySequence("Ctrl+E"), m_subsTable);
+    editShortcut->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(editShortcut, &QShortcut::activated,
+            this, &MainWindow::onEditSubscription);
+
+    auto* deleteShortcut = new QShortcut(QKeySequence(Qt::Key_Delete), m_subsTable);
+    deleteShortcut->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(deleteShortcut, &QShortcut::activated,
+            this, &MainWindow::onDeleteSubscription);
 
     return tab;
 }
@@ -248,6 +296,7 @@ QWidget* MainWindow::createHistoryTab() {
     m_historyTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_historyTable->setAlternatingRowColors(true);
     m_historyTable->verticalHeader()->setVisible(false);
+    m_historyTable->setSortingEnabled(true);
 
     auto* header = m_historyTable->horizontalHeader();
     header->setSectionResizeMode(0, QHeaderView::ResizeToContents);
@@ -298,6 +347,7 @@ void MainWindow::populateSubscriptionsTable() {
     const bool filterByCategory = (m_categoryFilter->currentIndex() > 0);
     const bool onlyActive = m_onlyActiveCheck->isChecked();
 
+    m_subsTable->setSortingEnabled(false);
     m_subsTable->setRowCount(0);
 
     for (const auto& sub : m_subscriptions) {
@@ -326,9 +376,10 @@ void MainWindow::populateSubscriptionsTable() {
         // 1. Категория
         auto* catItem = new QTableWidgetItem(sub.category);
 
-        // 2. Сумма
-        auto* amountItem = new QTableWidgetItem(
+        // 2. Сумма (сортируем по эквиваленту в BYN)
+        auto* amountItem = new SortableTableItem(
             QString("%1 %2").arg(sub.amount, 0, 'f', 2).arg(sub.currency));
+        amountItem->setData(SortRole, CurrencyConverter::toByn(sub.amount, sub.currency));
         amountItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
 
         // 3. Периодичность
@@ -337,9 +388,10 @@ void MainWindow::populateSubscriptionsTable() {
             : Subscription::cycleToDisplayName(sub.cycle);
         auto* cycleItem = new QTableWidgetItem(cycleText);
 
-        // 4. Стоимость в месяц
-        auto* monthlyItem = new QTableWidgetItem(
+        // 4. Стоимость в месяц (сортируем по эквиваленту в BYN)
+        auto* monthlyItem = new SortableTableItem(
             QString("%1 %2").arg(sub.monthlyCost(), 0, 'f', 2).arg(sub.currency));
+        monthlyItem->setData(SortRole, CurrencyConverter::toByn(sub.monthlyCost(), sub.currency));
         monthlyItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
 
         // 5. Следующее списание и сколько дней осталось
@@ -354,10 +406,12 @@ void MainWindow::populateSubscriptionsTable() {
                 dateText += QString(" (через %1 дн.)").arg(daysLeft);
             }
         }
-        auto* dateItem = new QTableWidgetItem(dateText);
+        auto* dateItem = new SortableTableItem(dateText);
+        dateItem->setData(SortRole, static_cast<qint64>(sub.nextPaymentDate.toJulianDay()));
 
-        // 6. Статус
-        auto* statusItem = new QTableWidgetItem(sub.active ? "Активна" : "На паузе");
+        // 6. Статус (активные отдельно от паузы)
+        auto* statusItem = new SortableTableItem(sub.active ? "Активна" : "На паузе");
+        statusItem->setData(SortRole, sub.active ? 1 : 0);
         statusItem->setTextAlignment(Qt::AlignCenter);
 
         QList<QTableWidgetItem*> items = {
@@ -380,26 +434,34 @@ void MainWindow::populateSubscriptionsTable() {
             m_subsTable->setItem(row, col, items[col]);
         }
     }
+    m_subsTable->setSortingEnabled(true);
 }
 
 void MainWindow::populateHistoryTable() {
     const auto history = m_db.getPaymentHistory();
+    m_historyTable->setSortingEnabled(false);
     m_historyTable->setRowCount(0);
 
     for (const auto& rec : history) {
         int row = m_historyTable->rowCount();
         m_historyTable->insertRow(row);
 
-        auto* dateItem = new QTableWidgetItem(rec.paidDate.toString("dd.MM.yyyy"));
+        auto* dateItem = new SortableTableItem(rec.paidDate.toString("dd.MM.yyyy"));
+        dateItem->setData(SortRole, static_cast<qint64>(rec.paidDate.toJulianDay()));
+
         auto* nameItem = new QTableWidgetItem(rec.subscriptionName);
-        auto* amountItem = new QTableWidgetItem(
+
+        auto* amountItem = new SortableTableItem(
             QString("%1 %2").arg(rec.amount, 0, 'f', 2).arg(rec.currency));
+        amountItem->setData(SortRole, CurrencyConverter::toByn(rec.amount, rec.currency));
         amountItem->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
 
         m_historyTable->setItem(row, 0, dateItem);
         m_historyTable->setItem(row, 1, nameItem);
         m_historyTable->setItem(row, 2, amountItem);
     }
+
+    m_historyTable->setSortingEnabled(true);
 }
 
 void MainWindow::updateSummaryCards() {
@@ -719,4 +781,59 @@ void MainWindow::onEditCurrencyRates() {
 void MainWindow::onToggleConvertToByn(bool enabled) {
     CurrencyConverter::setConvertSummaryToByn(enabled);
     updateSummaryCards();
+}
+
+void MainWindow::onToggleActive() {
+    const Subscription* existing = findSubscriptionById(selectedSubscriptionId());
+    if (!existing) {
+        return;
+    }
+
+    Subscription updated = *existing;
+    updated.active = !updated.active;
+
+    if (m_db.updateSubscription(updated)) {
+        reloadAllData();
+        statusBar()->showMessage(
+            updated.active
+                ? QString("Подписка «%1» возобновлена").arg(updated.name)
+                : QString("Подписка «%1» поставлена на паузу").arg(updated.name),
+            4000);
+    } else {
+        QMessageBox::critical(this, "Ошибка обновления", m_db.lastError());
+    }
+}
+
+void MainWindow::onTableContextMenu(const QPoint& pos) {
+    QTableWidgetItem* clickedItem = m_subsTable->itemAt(pos);
+    if (!clickedItem) {
+        return;
+    }
+
+    m_subsTable->selectRow(clickedItem->row());
+    const Subscription* sub = findSubscriptionById(selectedSubscriptionId());
+    if (!sub) {
+        return;
+    }
+
+    QMenu menu(this);
+
+    auto* paidAction = menu.addAction("Отметить как оплаченное");
+    paidAction->setEnabled(sub->active);
+    connect(paidAction, &QAction::triggered, this, &MainWindow::onMarkAsPaid);
+
+    auto* editAction = menu.addAction("Редактировать\tCtrl+E");
+    connect(editAction, &QAction::triggered, this, &MainWindow::onEditSubscription);
+
+    auto* toggleAction = menu.addAction(
+        sub->active ? "Поставить на паузу" : "Возобновить подписку");
+    connect(toggleAction, &QAction::triggered, this, &MainWindow::onToggleActive);
+
+    menu.addSeparator();
+
+    auto* deleteAction = menu.addAction("Удалить\tDel");
+    connect(deleteAction, &QAction::triggered, this, &MainWindow::onDeleteSubscription);
+
+    // Координаты pos приходят относительно viewport таблицы, переводим их в экранные
+    menu.exec(m_subsTable->viewport()->mapToGlobal(pos));
 }

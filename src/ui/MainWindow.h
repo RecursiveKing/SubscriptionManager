@@ -36,6 +36,8 @@ private slots:
     void onToggleTheme(bool dark);
     void onEditCurrencyRates();
     void onToggleConvertToByn(bool enabled);
+    void onToggleActive();
+    void onTableContextMenu(const QPoint& pos);
 
 private:
     void setupUi();
